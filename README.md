@@ -24,7 +24,7 @@ paper/onion_cache.pdf        the paper
 doc/repport/diagrams/        figures: onion_*.png for the cache, <case>.png for each experiment
 playground/                  the experiment folders and their reports (playground/_output/)
 winning_ideas/               frozen copies of the experiments that passed, with their reports
-assets/                      icon and banners
+assets/                      icon, banners and the paper banner
 ```
 
 A record to read, not a project that builds: the code calls an engine in the NOSP repository, and the raw run data
