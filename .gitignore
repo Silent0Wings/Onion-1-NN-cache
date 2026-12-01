@@ -1,0 +1,12 @@
+.ignore/
+
+# LaTeX sources and build files (PDFs are kept)
+*.tex
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bib
