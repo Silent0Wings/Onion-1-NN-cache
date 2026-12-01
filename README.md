@@ -31,6 +31,11 @@ fallback.
 | Fallback | Outside every zone: run the inference model (or the exact computation) `g(x)` |
 | Write-back | Store `(x, g(x), Z)` so the next view nearby is a hit |
 
+Where the camera, drawn as a plane flying through the onion, gets its answer: inside a stored point's confidence zone
+it reuses that point's answer; outside every zone it asks the fallback, and the answer is written back as a new zone.
+
+<p align="center"><img src="doc/repport/diagrams/onion_plane_inside_outside.png" width="720" alt="A plane inside a confidence zone reuses the stored answer; outside every zone it asks the fallback and the answer is written back"></p>
+
 ```
 Store:  (x_i, a_i, Z_i)
 Lookup: x in Z_i  =>  a_i
