@@ -16,6 +16,8 @@ In one sentence: a 1-nearest-neighbour cache with a verified validity zone per e
 This folder is a record. It collects every onion idea from the NOSP research repository: the code, the
 reports and pictures of the runs, and the book sections.
 
+**Paper:** [paper/onion_cache.pdf](paper/onion_cache.pdf), the onion cache idea written up as a paper.
+
 ## Definition
 
 The problem is a function `f(x)` that is expensive to compute, where `x` is a query (here a camera view) and
@@ -109,6 +111,7 @@ It pays off when the camera spends most of its time inside zones and the fallbac
 ## Layout
 
 ```
+paper/onion_cache.pdf        the paper on the onion cache idea
 playground/                  the 23 idea folders: code, configs, tests, run script, README
 playground/_output/          reports, summaries and pictures of their runs (files under 5 MB)
 winning_ideas/               frozen copies of the 8 winners
