@@ -1,11 +1,11 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="banner_dark.webp">
-  <img src="banner_light.jpg" alt="Onion Cache: bounded-trust 1-NN cache with verified validity zones and explicit fallback">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner_dark.webp">
+  <img src="assets/banner_light.jpg" alt="Onion Cache: bounded-trust 1-NN cache with verified validity zones and explicit fallback">
 </picture>
 
 # Onion 1-NN cache
 
-<img src="icon.png" width="96" align="right" alt="Onion cache icon">
+<img src="assets/icon.png" width="96" align="right" alt="Onion cache icon">
 
 A store of measured answers, each paired with a zone of inputs for which that answer was checked to stay valid.
 A query is answered from the store only when it falls inside a zone. Outside every zone the cache gives no
@@ -114,8 +114,7 @@ playground/_output/          reports, summaries and pictures of their runs (file
 winning_ideas/               frozen copies of the 8 winners
 winning_ideas/_output/       reports and pictures of the winners' recorded runs
 doc/repport/ideas_book/      the book section of each idea (.tex)
-icon.png, icon.webp          project icon
-banner_dark.webp, banner_light.jpg
+assets/                      project icon (icon.png, icon.webp) and banners (banner_dark.webp, banner_light.jpg)
 ```
 
 ## Limits of this copy
