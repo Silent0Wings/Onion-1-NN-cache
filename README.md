@@ -3,13 +3,14 @@
   <img src="assets/banner_light.jpg" alt="Onion Cache: bounded-trust 1-NN cache with verified validity zones and explicit fallback">
 </picture>
 
-# Onion caching with inference fallback
+# Onion caching
 
 <img src="assets/icon.png" width="96" align="right" alt="Onion cache icon">
 
-A cache for expensive answers that change little between nearby views. Each stored answer has a zone where reusing it
-was checked against a quality bound. Inside a zone the cache answers for the cost of a lookup; outside every zone it
-never guesses, an inference model answers, and that answer is written back as a new entry.
+A view-space hysteresis cache for per-frame inference in real-time graphics, on GPU and CPU. It keeps a network's earlier
+answers (which mesh parts are visible, where a splat renderer can stop) with the camera view that produced them and a
+measured zone of confidence around it. Inside a zone the stored answer is reused and no inference runs; outside every
+zone the network runs once and its answer is written back as a new entry.
 
 **Paper:** [paper/onion_cache.pdf](paper/onion_cache.pdf), the solution, its implementation, its variants and the
 experiments behind them.
