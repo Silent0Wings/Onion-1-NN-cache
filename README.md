@@ -7,10 +7,10 @@
 
 <img src="assets/icon.png" width="96" align="right" alt="Onion cache icon">
 
-A view-space hysteresis cache for per-frame inference in real-time graphics, on GPU and CPU. It keeps a network's earlier
-answers (which mesh parts are visible, where a splat renderer can stop) with the camera view that produced them and a
-measured zone of confidence around it. Inside a zone the stored answer is reused and no inference runs; outside every
-zone the network runs once and its answer is written back as a new entry.
+A view-space hysteresis cache for per-frame inference in real-time graphics, on GPU and CPU. It keeps the earlier
+answers of one or several models (which mesh parts are visible, where a splat renderer can stop) with the camera view
+that produced them and a measured zone of confidence around it. Inside a zone the stored answers are reused and no
+inference runs; outside every zone the models run once and their answers are written back as one new entry.
 
 **Paper:** [paper/onion_cache.pdf](paper/onion_cache.pdf), the solution, its implementation, its variants and the
 experiments behind them.
