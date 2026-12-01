@@ -12,4 +12,7 @@
 *.bib
 *.bbl
 *.blg
+
+# PlantUML diagram sources (the rendered PNGs are kept)
+*.puml
 .commit_guard/

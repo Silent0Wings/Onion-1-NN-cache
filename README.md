@@ -3,126 +3,147 @@
   <img src="assets/banner_light.jpg" alt="Onion Cache: bounded-trust 1-NN cache with verified validity zones and explicit fallback">
 </picture>
 
-# Onion 1-NN cache
+# Onion caching with inference fallback
 
 <img src="assets/icon.png" width="96" align="right" alt="Onion cache icon">
 
-A store of measured answers, each paired with a zone of inputs for which that answer was checked to stay valid.
-A query is answered from the store only when it falls inside a zone. Outside every zone the cache gives no
-answer of its own and a fallback computes it.
+A way to stop paying for the same expensive answer every frame. The cache stores answers, each with a zone of
+inputs where reusing it was checked to stay within a quality bound. Inside a zone the cache answers for the cost of a
+lookup and holds the answer while the camera stays there. Outside every zone it never guesses: an inference model (or
+the exact computation) answers, and that answer is written back as a new entry.
 
-In one sentence: a 1-nearest-neighbour cache with a verified validity zone per entry and an explicit fallback.
+In one sentence: a 1-nearest-neighbour cache with a verified validity zone per entry and an explicit inference
+fallback.
 
-This folder is a record. It collects every onion idea from the NOSP research repository: the code, the
-reports and pictures of the runs, and the book sections.
+**Paper:** [paper/onion_cache.pdf](paper/onion_cache.pdf), the solution, its implementation and its variants.
 
-**Paper:** [paper/onion_cache.pdf](paper/onion_cache.pdf), the onion cache idea written up as a paper.
+<p align="center"><img src="doc/repport/diagrams/onion_layers_path.png" width="460" alt="Stored views as cores with shells; a camera path is a hit inside a shell and a fallback outside"></p>
 
-## Definition
+## How one frame works
 
-The problem is a function `f(x)` that is expensive to compute, where `x` is a query (here a camera view) and
-nearby queries usually share the same or an acceptable answer.
+<p align="center"><img src="doc/repport/diagrams/onion_lookup_flow.png" width="560" alt="One frame: hold, hit, or abstain, call the fallback and write back"></p>
 
-| Part | Meaning |
+| Step | What happens |
 |---|---|
-| Store | Entries `(x_i, a_i, Z_i)`: a query that was really measured, its measured answer `a_i = f(x_i)`, and a zone `Z_i` around it where reusing `a_i` meets a stated quality bound |
-| Lookup | Find the nearest `x_i`. If `x` is inside `Z_i`, return `a_i`. If not, call the fallback `g(x)` |
-| Fallback | The exact computation, or a learned model |
-| Hold | While the camera stays inside the current zone, the current answer is kept without a new lookup |
+| Hold | The camera is still inside the current entry's zone: keep its answer, no lookup, no inference |
+| Lookup | Find the nearest stored view `x_j` and test its zone `Z_j` |
+| Hit | Inside the zone: return the stored answer `a_j` |
+| Fallback | Outside every zone: run the inference model (or the exact computation) `g(x)` |
+| Write-back | Store `(x, g(x), Z)` so the next view nearby is a hit |
 
 ```
 Store:  (x_i, a_i, Z_i)
 Lookup: x in Z_i  =>  a_i
-        else         fallback g(x)
+        else         fallback g(x), then write back
 ```
 
 ## The three properties
 
-1. **Measured.** Every stored answer is ground truth for its own query, not a prediction.
-2. **Bounded trust.** An answer is reused only inside a zone where it was checked, so the error is bounded by construction.
-3. **Abstention.** Outside all zones the cache does not guess. Its correctness never depends on a guess.
+1. **Measured.** A stored answer is the real output of the expensive step, or of the fallback, at its own view. It is never interpolated.
+2. **Bounded trust.** An answer is reused only inside a zone where it was checked. The bound is measured on held-out views, not proved.
+3. **Abstention.** Outside all zones the cache does not guess; the fallback answers.
 
-## How it differs from plain kNN
+<p align="center"><img src="doc/repport/diagrams/onion_vs_knn.png" width="720" alt="Plain nearest neighbour answers everywhere; the onion cache answers only inside its zones"></p>
 
 | | Plain kNN | Onion cache |
 |---|---|---|
 | Neighbours used | k | 1, the nearest |
 | Far from every stored point | Still answers | Abstains, the fallback answers |
-| Error | Not bounded | Bounded inside each zone |
+| Error | Not bounded | Bounded inside each zone (measured) |
 | At a border between two answers | Can flip every frame | Holds its answer inside the zone |
 
-## What it trades
+## Implementation
 
-Memory and a one-time measuring cost, in exchange for skipping the expensive computation on most frames.
-It pays off when the camera spends most of its time inside zones and the fallback is costly.
+**One entry.** A stored view, its answer and its zone are fixed before use; a frame only tests the zone and reuses the
+answer.
 
-## The ideas
+<p align="center"><img src="doc/repport/diagrams/onion_entry_anatomy.png" width="640" alt="Anatomy of one cache entry"></p>
 
-23 ideas in three places. "Winner" means the idea passed its full run and was graduated; its frozen copy is in
-`winning_ideas/`. For every other idea the verdict and numbers are in its own report under
-`playground/_output/<idea>/`.
+**Filling the store.** Offline from measurements (choose anchors, measure the exact answer, grow each zone while the
+bound holds, check on held-out views), or online by write-back (each miss runs the fallback and stores its answer).
 
-### Early CPU onion (tree building)
+<p align="center"><img src="doc/repport/diagrams/onion_build_pipeline.png" width="480" alt="Offline and online ways to fill the store"></p>
 
-| Idea | What it tries | Winner |
-|---|---|---|
-| 32 `onion_knn_prototype_solver` | A lossless prototype cache in front of the network | |
-| 36 `onion_kmedoids_prototype_solver` | Idea 32 with prototypes from k-medoids on measured cost vectors | |
-| 68 `model_tree_onion_cache` | A nearest-neighbour cache in front of a model; a confident hit reuses a stored tree | |
-| 69 `classifier_onion_cache` | The same in front of a classifier; a confident hit reuses a stored pick | |
-| 70 `onion_kmeans_fallback` | Nearest stored plane on confident views, a k-means cluster's plane otherwise, no model | |
-| 127 `onion_inference_hysteresis` | The last network answer is reused while the camera stays inside a validity envelope | |
-| 131 `onion_anchor_gating` | 192 anchors on six shells serve stored answers inside measured envelopes | |
-| 133 `structure_bucket_onion` | View buckets pick a partitioning family; an onion envelope decides when to switch | |
+**The zone test.** In the simplest form a ball: the camera is inside when its view direction is within a fixed angle of
+the stored view (2 degrees in case 160). The last entry used is tested first, so a typical hit costs one test.
 
-### GPU visibility onion (which mesh parts to draw)
+**The miss must be cheap.** The fallback runs inside the frame. When a miss rebuilt the mesh (case 99) it took 97 % of
+the frame and the cache was about 17 times slower than a plain draw; when a miss ran the network once and wrote a
+per-cell mask (case 125) the cache beat the plain draw. On the GPU the network is a compute shader, the stored answer a
+visible-part list in GPU memory, and nothing is read back.
 
-| Idea | What it tries | Winner |
-|---|---|---|
-| 99 `occlusion_live_onion_cache` | A network run live around a freely moving camera, answers kept in an onion cache | |
-| 125 `occlusion_live_cache_rebuilt` | Idea 99 rebuilt so a cache miss is cheap: one inference writes a per-cell mask | yes |
-| 149 `gpu_resident_visibility` | A network and a cache that live on the GPU answer which parts to draw | yes |
-| 158 `onion_low_latency_gpu` | Idea 131's anchors with idea 125's live-cache rule, all on the GPU | |
-| 160 `gpu_visibility_onion_cache` | The network with the onion cache on the GPU against the live GPU culls | yes |
-| 163 `gpu_visibility_jumpy_camera` | How the gain shrinks with a jumpy camera (a measurement, no pass or fail) | |
-| 165 `configurable_onion_cache` | Idea 160's cache made configurable: anchors, zone size, outer layer, search | yes |
-| 167 `scene_visibility_caches` | One cache per object in a scene, the network on a miss | |
-| 171 `scene_visibility_caches_fixed` | Idea 167 rebuilt with its tool fault fixed | yes |
-| 180 `two_layer_prefetch_onion` | Layer 1 answers now; layer 2 runs the network ahead for the zone the camera is about to enter | yes |
-| 199 `shaped_velocity_aware_onion` | A shaped zone: 6 measured reaches per cached point, leave hysteresis, a momentum lead | |
-| 200 `many_copies_shared_onion` | Many copies of one mesh share one onion cache and one network | |
+<p align="center"><img src="doc/repport/diagrams/onion_frame_timeline.png" width="420" alt="GPU time of a whole-mesh draw, a hit frame and a miss frame in case 180"></p>
 
-### Splat onion (Gaussian splat rendering)
+**When it pays off.** Mean cost per frame is `c_lookup + (1 - h) (c_fallback + c_miss)`, so the cache wins when the
+hit rate `h` is above `(c_lookup + c_miss) / (c_fallback + c_miss)`: a costly fallback and coherent views.
 
-| Idea | What it tries | Winner |
-|---|---|---|
-| 231 `splat_single_onion_cache` | A cell mask and a per-view stop level behind one multi-dimensional onion cache | yes |
-| 232 `splat_frustum_cells_view_stop` | Exact cell frustum culling plus a per-view stop level, with a zone cache and tree models | yes |
-| 236 `onion_models_in_frame` | A check of winner 231: its models timed inside the frame, a written-back entry read on a second visit | |
+<p align="center"><img src="doc/repport/diagrams/onion_cost_model.png" width="420" alt="Mean cost against hit rate with the break-even point"></p>
 
-## What the variants change
+**What it trades.** Memory and a one-time measuring cost, in exchange for skipping the expensive step on most frames.
 
-- **The fallback** when the cache abstains: k-means (70), a classifier (69), a model's tree (68), tree models (232, 236).
-- **How stored views are chosen:** kNN prototypes (32), k-medoids (36), anchors on shells (131).
-- **The zone:** configurable size (165), two layers with prefetch (180), a shaped zone with a reach per direction (199).
-- **Sharing:** one cache for many copies of a mesh (200), one cache per object of a scene (167, 171).
-- **When to switch:** hold the answer to avoid flipping at a border (127).
+## Variants
+
+The same cache, adapted along two axes: what answers on a miss, and the shape of the zone.
+
+<p align="center"><img src="doc/repport/diagrams/onion_fallback_variants.png" width="760" alt="One cache with each fallback that was tried"></p>
+<p align="center"><img src="doc/repport/diagrams/onion_zone_shapes.png" width="760" alt="Zone variants: sphere, configurable, two layers, shaped"></p>
+
+| Variant | Concept | Cases | How it fared |
+|---|---|---|---|
+| Live mask cache, cheap miss | a miss runs the network once and writes a per-cell mask | 99, **125** | 99 failed (miss rebuilt the mesh); 125 passed, 15.7 to 25.3 % faster than the whole mesh, hit rate 99.4 % |
+| GPU-resident cache | network and stored lists live on the GPU | **149**, **160**, 158, 163 | 160 (the onion arm) passed, 15.4 to 44.5 % faster, about 90 % hits |
+| Configurable zone | anchors, zone size and search tuned on separate views; buckets limit the search | **165** | passed, 40.3 to 51.7 % faster; 12.1 to 31.1 % faster than 160 |
+| Two layers with prefetch | layer 2 runs the network ahead for the next zone | **180** | passed, 39.9 to 52.0 % faster; loses on fast motion at the small tier |
+| Caches for scenes | one cache per object, or copies sharing one cache | 167, **171**, 200 | 171 passed; sharing keeps the hit rate and cuts network calls (4.79 to 3.17 per frame at 640 copies) |
+| Multi-layer splat cache | own zone, neighbour zones, whole-scene safe answer, write-back | **231**, 236 | passed 4 of 4 scenes, every judged view at 30 dB or more |
+| Zone cache beside exact culling | stop level from a zone cache, exact cell frustum culling | **232** | passed 4 of 4, 4.1 to 6.9 % faster; gain mostly from the culling |
+| CPU fallbacks | network, classifier, model tree, k-means, buckets | 32, 36, 68, 69, 70, 127, 131, 133 | the fallback is cheap; one pass (69), its gain from the classifier |
+| Shaped zone | six measured reaches per stored point | 199 | no go: the count could not measure the shape |
+
+Bold cases passed their full runs. Gains are against drawing the whole mesh (GPU) or the best constant stop level (splat).
+
+<p align="center"><img src="doc/repport/diagrams/onion_variant_cheap_miss.png" width="560" alt="Case 99 against case 125: the miss decides the cost"></p>
+<p align="center"><img src="doc/repport/diagrams/onion_variant_two_layer.png" width="520" alt="Case 180: two layers with prefetch"></p>
+<p align="center"><img src="doc/repport/diagrams/onion_variant_scene.png" width="620" alt="Scenes: one cache per object or one shared cache"></p>
+<p align="center"><img src="doc/repport/diagrams/onion_variant_splat_three_layer.png" width="520" alt="Case 231: three-layer cache in front of two splat models"></p>
+
+An offline store from the early CPU form, on shells around the bunny mesh, coloured by how far each answer stays valid
+(after the NOSP validity-radius onion dashboard):
+
+<p align="center"><img src="doc/repport/diagrams/onion_shells_dashboard.png" width="720" alt="Three shells of anchors around the bunny, coloured by validity radius"></p>
+
+## Where it helps, and where it does not
+
+- It pays off with a costly fallback and smooth camera paths: GPU visibility with a network fallback (13 to 52 % faster
+  than the whole mesh).
+- It fades with a fast or jumpy camera (case 163: the gain stops above about 0.3, 0.7 and 1.8 degrees per frame at the
+  three mesh sizes) and with a cheap fallback (the CPU cases).
+- In three cases a simpler arm matched it: a constant mask (125), the model with the cache off (232), the classifier
+  alone (69). The paper reports these next to the wins.
+
+## Evidence: the experiments
+
+Every number above comes from one research record of 23 experiments, kept here as case folders. "Passed" means the
+case passed its full run and was frozen in `winning_ideas/`; the rest have their verdicts and reports under
+`playground/_output/<case>/`. Each case also has a pipeline diagram in `doc/repport/diagrams/<case>.png` and a book
+section in `doc/repport/ideas_book/`.
 
 ## Layout
 
 ```
-paper/onion_cache.pdf        the paper on the onion cache idea
-playground/                  the 23 idea folders: code, configs, tests, run script, README
+paper/onion_cache.pdf        the paper: the onion cache, its implementation and its variants
+doc/repport/diagrams/        onion_*.png: how the cache works; <case>.png: each experiment's pipeline
+doc/repport/ideas_book/      the book section of each case (.tex)
+playground/                  the 23 case folders: code, configs, tests, run script, README
 playground/_output/          reports, summaries and pictures of their runs (files under 5 MB)
-winning_ideas/               frozen copies of the 8 winners
-winning_ideas/_output/       reports and pictures of the winners' recorded runs
-doc/repport/ideas_book/      the book section of each idea (.tex)
-assets/                      project icon (icon.png, icon.webp) and banners (banner_dark.webp, banner_light.jpg)
+winning_ideas/               frozen copies of the 8 passing cases
+winning_ideas/_output/       reports and pictures of their recorded runs
+assets/                      icon and banners
 ```
 
 ## Limits of this copy
 
-- It is a record to read, not a project that builds. The ideas call shared code and an engine that live in the
+- It is a record to read, not a project that builds. The cases call shared code and an engine that live in the
   NOSP repository and are not copied here.
 - The large raw run data (about 25 GB) is not included. Only reports, summaries and pictures under 5 MB are.
 - Copied on 2026-11-30. Later changes in the NOSP repository are not reflected here.
