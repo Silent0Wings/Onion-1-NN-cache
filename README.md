@@ -107,8 +107,8 @@ Bold cases passed their full runs. Gains are against drawing the whole mesh (GPU
 <p align="center"><img src="doc/repport/diagrams/onion_variant_scene.png" width="620" alt="Scenes: one cache per object or one shared cache"></p>
 <p align="center"><img src="doc/repport/diagrams/onion_variant_splat_three_layer.png" width="520" alt="Case 231: three-layer cache in front of two splat models"></p>
 
-An offline store from the early CPU form, on shells around the bunny mesh, coloured by how far each answer stays valid
-(after the NOSP validity-radius onion dashboard):
+An offline store from the early CPU form, on shells around the bunny mesh, coloured by how far each answer stays valid,
+with one map per onion shell stacked inner to outer (after the NOSP validity-radius onion dashboard):
 
 <p align="center"><img src="doc/repport/diagrams/onion_shells_dashboard.png" width="720" alt="Three shells of anchors around the bunny, coloured by validity radius"></p>
 
