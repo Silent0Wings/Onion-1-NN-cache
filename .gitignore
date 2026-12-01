@@ -10,3 +10,4 @@
 *.fls
 *.fdb_latexmk
 *.bib
+.commit_guard/
