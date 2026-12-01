@@ -14,7 +14,7 @@ never guesses, an inference model answers, and that answer is written back as a 
 **Paper:** [paper/onion_cache.pdf](paper/onion_cache.pdf), the solution, its implementation, its variants and the
 experiments behind them.
 
-<p align="center"><img src="doc/repport/diagrams/onion_plane_inside_outside.png" width="640" alt="Inside a zone the stored answer is reused; outside every zone the fallback answers and the answer is written back"></p>
+<p align="center"><img src="doc/repport/diagrams/onion_shells_dashboard.png" width="720" alt="Stored views on three onion shells around the bunny mesh, coloured by how far each answer stays valid, with one map per shell stacked inner to outer"></p>
 
 ## Layout
 
